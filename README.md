@@ -9,6 +9,7 @@
 ![Logo](assets/xlibre2-logo_512px.png)
 
 > **A modern, reproducible build of the X server**
+
 > *A fork of XLibre with a custom installer and GNU Operating System / H-Linux integration*
 
 This repository contains the source tree, build environment, and installer for the XLibre2 X Server on GNU Operating System 
@@ -21,12 +22,15 @@ and installs them onto the running system.
 Ultimately, the goal is to make rebuilding XLibre2 straightforward while all keeping modifications and patches contained and 
 separate from upstream XLibre.
 
-XLibre2 is much tighter package compared with upstream XLibre with additional targeted optimizations, removal of unneeded, 
+XLibre2 is much tighter package compared with upstream XLibre ([1] 18.2MiB vs. 25.8MiB) with additional targeted optimizations, removal of unneeded, 
 deprecated and orphaned code, and obsolete components, along with many legacy code blocks being completely stripped from the 
 source tree.
 
 Additional changes are made to the build system targeting modern toolchains and compilers for a performance-focused build 
 procedure.
+
+[1] Calculations are based off of the XLibre2 v27.1.0 source tree compared with equivalent XLibre git snapshot of the same 
+source tree at the time of release of XLibre2.
 
 ---
 
