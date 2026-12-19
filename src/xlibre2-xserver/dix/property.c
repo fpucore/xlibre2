@@ -147,8 +147,8 @@ notifyVRRMode(ClientPtr pClient, WindowPtr pWindow, int state, PropertyPtr pProp
             if (rc == Success)
                 setVRRMode(pWin, mode);
         });
+        return;
     }
-    return;
 no_panoramix:
 #endif
     setVRRMode(pWindow, mode);
@@ -595,10 +595,8 @@ ProcGetProperty(ClientPtr client)
             .format = pProp->format,
             .propertyType = pProp->type
         };
-        if (client->swapped) {
-            swapl(&reply.propertyType);
-            swapl(&reply.bytesAfter);
-        }
+        X_REPLY_FIELD_CARD32(propertyType);
+        X_REPLY_FIELD_CARD32(bytesAfter);
         return X_SEND_REPLY_SIMPLE(client, reply);
     }
 
@@ -668,11 +666,9 @@ ProcGetProperty(ClientPtr client)
         dixFreeObjectWithPrivates(pProp, PRIVATE_PROPERTY);
     }
 
-    if (client->swapped) {
-        swapl(&reply.propertyType);
-        swapl(&reply.bytesAfter);
-        swapl(&reply.nItems);
-    }
+    X_REPLY_FIELD_CARD32(propertyType);
+    X_REPLY_FIELD_CARD32(bytesAfter);
+    X_REPLY_FIELD_CARD32(nItems);
 
     return X_SEND_REPLY_WITH_RPCBUF(client, reply, rpcbuf);
 }
@@ -708,9 +704,7 @@ ProcListProperties(ClientPtr client)
         .nProperties = numProps
     };
 
-    if (client->swapped) {
-        swaps(&reply.nProperties);
-    }
+    X_REPLY_FIELD_CARD16(nProperties);
 
     return X_SEND_REPLY_WITH_RPCBUF(client, reply, rpcbuf);
 }

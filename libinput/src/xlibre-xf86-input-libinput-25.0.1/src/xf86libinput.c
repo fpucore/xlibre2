@@ -1,4 +1,9 @@
 /*
+ * Modified by
+ *   Chris McGimpsey-Jones <chrisjones.unixmen@gmail.com> for XLibre2.
+ */
+
+/*
  * SPDX-License-Identifier: MIT
  *
  * Copyright © 2013-2017 Red Hat, Inc.
@@ -2635,6 +2640,14 @@ xf86libinput_handle_event(struct libinput_event *event)
 						libinput_event_get_keyboard_event(event));
 			break;
 		case LIBINPUT_EVENT_POINTER_AXIS:
+
+            // libinput events to force ignore
+		case LIBINPUT_EVENT_GESTURE_HOLD_BEGIN:
+		case LIBINPUT_EVENT_GESTURE_HOLD_END:
+		case LIBINPUT_EVENT_TABLET_PAD_KEY:
+		case LIBINPUT_EVENT_TABLET_PAD_DIAL:
+			break;
+
 #if HAVE_LIBINPUT_AXIS_VALUE_V120
 			/* ignore POINTER_AXIS where we have libinput 1.19 and
 			   higher and high-resolution scroll is enabled */

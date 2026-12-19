@@ -41,6 +41,7 @@
 #include "os/osdep.h"
 
 #include "os.h"
+#include "os/xrealloc_priv.h"
 #include "xf86_priv.h"
 #include "xf86Priv.h"
 
@@ -52,6 +53,8 @@
 
 #include "xf86_OSproc.h"
 #include "xf86VGAarbiter_priv.h"
+#include "../loader/xf86ProcVectorDebug.h"
+
 
 /* Entity data */
 EntityPtr *xf86Entities = NULL; /* Bus slots claimed by drivers */
@@ -102,8 +105,15 @@ xf86CallDriverProbe(DriverPtr drv, Bool detect_only)
     if (!foundScreen && (drv->Probe != NULL)) {
         LogMessageVerb(X_WARNING, 1, "Falling back to old probe method for %s\n",
                 drv->driverName);
+#ifdef XF86_PROC_VECTOR_DEBUG
+        xf86ProcVectorDebugSnapshot proc_vector_snapshot;
+        xf86ProcVectorDebugBegin(&proc_vector_snapshot);
+#endif
         foundScreen = (*drv->Probe) (drv, (detect_only) ? PROBE_DETECT
                                      : PROBE_DEFAULT);
+#ifdef XF86_PROC_VECTOR_DEBUG
+        xf86ProcVectorDebugEnd(&proc_vector_snapshot, drv->driverName, "Probe");
+#endif
     }
 
     return foundScreen;
@@ -312,13 +322,32 @@ StringToBusType(const char *busID, const char **retID)
 int
 xf86AllocateEntity(void)
 {
-    xf86NumEntities++;
-    xf86Entities = XNFreallocarray(xf86Entities,
-                                   xf86NumEntities, sizeof(EntityPtr));
-    xf86Entities[xf86NumEntities - 1] = XNFcallocarray(1, sizeof(EntityRec));
-    xf86Entities[xf86NumEntities - 1]->entityPrivates =
-        XNFcallocarray(xf86EntityPrivateCount, sizeof(DevUnion));
-    return xf86NumEntities - 1;
+    EntityPtr *entities;
+    EntityPtr pEnt;
+
+    xrealloc_result result =
+        xreallocarrayzero(xf86Entities, xf86NumEntities,
+                          xf86NumEntities + 1, sizeof(EntityPtr));
+    if (!result.success)
+        return -1;
+    entities = result.ptr;
+
+    xf86Entities = entities;
+    pEnt = calloc(1, sizeof(EntityRec));
+    if (!pEnt)
+        return -1;
+
+    if (xf86EntityPrivateCount) {
+        pEnt->entityPrivates =
+            calloc(xf86EntityPrivateCount, sizeof(DevUnion));
+        if (!pEnt->entityPrivates) {
+            free(pEnt);
+            return -1;
+        }
+    }
+
+    xf86Entities[xf86NumEntities] = pEnt;
+    return xf86NumEntities++;
 }
 
 Bool
@@ -370,15 +399,29 @@ xf86AddEntityToScreen(ScrnInfoPtr pScrn, int entityIndex)
         return;
     }
 
+    xrealloc_result result =
+        xreallocarrayzero(pScrn->entityList, pScrn->numEntities,
+                          pScrn->numEntities + 1, sizeof(int));
+    if (!result.success) {
+        ErrorF("xf86AddEntityToScreen: out of memory\n");
+        return;
+    }
+    pScrn->entityList = result.ptr;
+    result = xreallocarrayzero(pScrn->entityInstanceList, pScrn->numEntities,
+                               pScrn->numEntities + 1, sizeof(int));
+    if (!result.success) {
+        if (!pScrn->numEntities) {
+            free(pScrn->entityList);
+            pScrn->entityList = NULL;
+        }
+        ErrorF("xf86AddEntityToScreen: out of memory\n");
+        return;
+    }
+    pScrn->entityInstanceList = result.ptr;
+    pScrn->entityList[pScrn->numEntities] = entityIndex;
+    pScrn->entityInstanceList[pScrn->numEntities] = 0;
     pScrn->numEntities++;
-    pScrn->entityList = XNFreallocarray(pScrn->entityList,
-                                        pScrn->numEntities, sizeof(int));
-    pScrn->entityList[pScrn->numEntities - 1] = entityIndex;
     xf86Entities[entityIndex]->inUse = TRUE;
-    pScrn->entityInstanceList = XNFreallocarray(pScrn->entityInstanceList,
-                                                pScrn->numEntities,
-                                                sizeof(int));
-    pScrn->entityInstanceList[pScrn->numEntities - 1] = 0;
 }
 
 void
@@ -472,10 +515,15 @@ xf86AddDevToEntity(int entityIndex, GDevPtr dev)
         return;
 
     pEnt = xf86Entities[entityIndex];
-    pEnt->numInstances++;
-    pEnt->devices = XNFreallocarray(pEnt->devices,
-                                    pEnt->numInstances, sizeof(GDevPtr));
-    pEnt->devices[pEnt->numInstances - 1] = dev;
+    xrealloc_result result =
+        xreallocarrayzero(pEnt->devices, pEnt->numInstances,
+                          pEnt->numInstances + 1, sizeof(GDevPtr));
+    if (!result.success) {
+        ErrorF("xf86AddDevToEntity: out of memory\n");
+        return;
+    }
+    pEnt->devices = result.ptr;
+    pEnt->devices[pEnt->numInstances++] = dev;
     dev->claimed = TRUE;
 }
 
@@ -516,7 +564,9 @@ xf86GetEntityInfo(int entityIndex)
     if (entityIndex >= xf86NumEntities)
         return NULL;
 
-    pEnt = XNFcallocarray(1, sizeof(EntityInfoRec));
+    pEnt = calloc(1, sizeof(EntityInfoRec));
+    if (!pEnt)
+        return NULL;
     pEnt->index = entityIndex;
     pEnt->location = xf86Entities[entityIndex]->bus;
     pEnt->active = xf86Entities[entityIndex]->active;
@@ -741,16 +791,20 @@ xf86CheckSlot(const void *ptr, BusType type)
         const char *msOther = NULL;
         const char *fbOther = NULL;
 
-        if (pent->numInstances <= 0) {
-        /* All devices are unclaimed, ignore this entity */
+        if (pent->bus.type == BUS_NONE && pent->numInstances <= 0) {
+        /* Released, or never claimed a slot: ignore this entity */
             continue;
         }
+
+        /* GPU screens hold their slot without a Device section */
+        const char *owner = pent->numInstances > 0 ? pent->devices[0]->identifier :
+                            pent->driver ? pent->driver->driverName : "unknown";
 
         if ((fbPath != NULL) && (*fbPath == '\0')) {
             /* Autoconfigured fbdev device is incompatible with anything */
             LogMessageVerb(X_INFO, 1,
                 "\"%s\" must be the only device, but \"%s\" is present.\n",
-                fb_ptr->identifier, pent->devices[0]->identifier);
+                fb_ptr->identifier, owner);
             return FALSE;
         }
 
@@ -771,8 +825,8 @@ xf86CheckSlot(const void *ptr, BusType type)
                 }
                 LogMessageVerb(X_INFO, 1,
                     "  PCI bus id %u@%u:%u:%u has already been claimed by \"%s\".\n",
-                    pci_ptr->domain, pci_ptr->bus, pci_ptr->dev, pci_ptr->func, 
-                    pent->devices[0]->identifier);
+                    pci_ptr->domain, pci_ptr->bus, pci_ptr->dev, pci_ptr->func,
+                    owner);
                 return FALSE;
             }
             else
@@ -840,7 +894,7 @@ xf86CheckSlot(const void *ptr, BusType type)
             /* This DRI device has been claimed already */
                     LogMessageVerb(X_INFO, 1,
                         " DRI device \"%s\" has already been claimed by \"%s\".\n",
-                        msPath, pent->devices[0]->identifier);
+                        msPath, owner);
             return FALSE;
         }
     }

@@ -3,13 +3,13 @@
 
 pkgname=xlibre2-input-libinput
 _pkgname=xf86-input-libinput
-pkgver=26.9.0
+pkgver=27.1.0
 pkgrel=1
 pkgdesc="A fork of the XLibre build of the generic input driver based on libinput."
 arch=('x86_64')
 license=('MIT')
-url='https://www.freedompublishersunion.net'
-depends=('libinput' 'glibc' 'xlibre2-xserver')
+url='https://www.freedompublishersunion.net/h-linux.html'
+depends=('x86_64-vendor' 'libinput' 'glibc' 'xlibre2-xserver')
 makedepends=('xlibre2-devel' 'X-ABI-XINPUT_VERSION=26.0' 'meson' 'libxi' 'libx11' 'xorgproto')
 provides=('xf86-input-libinput')
 conflicts=('xf86-input-libinput' 'X-ABI-XINPUT_VERSION<26' 'X-ABI-XINPUT_VERSION>=27')

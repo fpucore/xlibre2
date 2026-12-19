@@ -1,7 +1,7 @@
 project('xf86-input-libinput', 'c',
-        version: '26.9.0',
+        version: '27.1.0',
         default_options: ['warning_level=2'],
-        meson_version: '>= 0.50.0')
+        meson_version: '>= 1.12.0')
 
 driver_version = meson.project_version().split('.')
 
@@ -71,12 +71,12 @@ endif
 
 dir_headers = get_option('sdkdir')
 if dir_headers == ''
-	dir_headers = dep_xserver.get_pkgconfig_variable('sdkdir')
+	dir_headers = dep_xserver.get_variable(pkgconfig: 'sdkdir')
 endif
 
 dir_xorg_module = get_option('xorg-module-dir')
 if dir_xorg_module == ''
-    dir_xorg_module = dep_xserver.get_pkgconfig_variable('moduledir') / 'input'
+    dir_xorg_module = dep_xserver.get_variable(pkgconfig: 'moduledir') / 'input'
 endif
 
 dir_xorg_conf = get_option('xorg-conf-dir')

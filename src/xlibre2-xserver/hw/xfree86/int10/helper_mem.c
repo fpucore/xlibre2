@@ -14,6 +14,8 @@
 #include "xf86Pci.h"
 #include "xf86int10_priv.h"
 
+#define SYS_SIZE 0x100000
+
 typedef enum {
     OPT_NOINT10,
     OPT_INIT_PRIMARY,
@@ -24,30 +26,6 @@ static const OptionInfoRec INT10Options[] = {
     {OPT_INIT_PRIMARY, "InitPrimary", OPTV_BOOLEAN, {0}, FALSE},
     {-1, NULL, OPTV_NONE, {0}, FALSE},
 };
-
-#ifdef DEBUG
-void
-dprint(unsigned long start, unsigned long size)
-{
-    int i, j;
-    char *c = (char *) start;
-
-    for (j = 0; j < (size >> 4); j++) {
-        char *d = c;
-
-        ErrorF("\n0x%lx:  ", (unsigned long) c);
-        for (i = 0; i < 16; i++)
-            ErrorF("%2.2x ", (unsigned char) (*(c++)));
-        c = d;
-        for (i = 0; i < 16; i++) {
-            ErrorF("%c", ((((CARD8) (*c)) > 32) && (((CARD8) (*c)) < 128)) ?
-                   (unsigned char) (*(c)) : '.');
-            c++;
-        }
-    }
-    ErrorF("\n");
-}
-#endif
 
 #ifndef _PC
 /*
@@ -190,6 +168,9 @@ xf86HandleInt10Options(ScrnInfoPtr pScrn, int entityIndex)
     EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
     OptionInfoPtr options = NULL;
 
+    if (!pEnt)
+        return NULL;
+
     if (pEnt->device) {
         void *configOptions = NULL;
 
@@ -264,6 +245,9 @@ xf86int10GetBiosLocationType(const xf86Int10InfoPtr pInt)
     BusType location_type;
 
     EntityInfoPtr pEnt = xf86GetEntityInfo(pInt->entityIndex);
+
+    if (!pEnt)
+        return BUS_NONE;
 
     location_type = pEnt->location.type;
     free(pEnt);

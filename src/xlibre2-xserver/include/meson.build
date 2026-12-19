@@ -1,10 +1,12 @@
-version_split = meson.project_version().split('.')
+version_number = meson.project_version().split('-')[0]
+version_suffix = meson.project_version().replace(version_number, '')
+version_split = version_number.split('.')
+
 major = version_split[0].to_int()
 minor = version_split[1].to_int()
-patch = version_split[2].to_int()
 
-# convert to the old-style 1.x.y version scheme used up to 1.20.x for backwards compatibility
-release = 1 * 10000000 + major * 100000 + minor * 1000 + patch
+conf_data.set('XLIBRE2_VERSION_MAJOR', major)
+conf_data.set('XLIBRE2_VERSION_MINOR', minor)
 
 # For feature macros we're using either false (boolean) or '1', which correspond to the macro being
 # not defined at all and defined to 1. This is to match autotools behavior and thus preserve
@@ -46,11 +48,6 @@ endif
 
 conf_data.set('_GNU_SOURCE', '1')
 
-# autoconf checks for /dev/xf86 here, but the test should be based on
-# the target, not the build system.  Could we get rid of this and just
-# ifdef for openbsd?
-conf_data.set('HAS_APERTURE_DRV', host_machine.system() == 'openbsd' ? '1' : false)
-
 if get_option('input_thread') == 'false'
   enable_input_thread = false
 else
@@ -58,9 +55,6 @@ else
 					     'PTHREAD_MUTEX_RECURSIVE')
   if not enable_input_thread and get_option('input_thread') == 'true'
     error('Input thread enabled and PTHREAD_MUTEX_RECURSIVE not found')
-  endif
-  if host_machine.system() == 'windows' and get_option('input_thread') == 'auto'
-      enable_input_thread = false
   endif
 endif
 conf_data.set('INPUTTHREAD', enable_input_thread ? '1' : false)
@@ -72,7 +66,7 @@ if cc.compiles('''
 ''',
     args: '-Werror-implicit-function-declaration',
     name: 'pthread_setname_np(tid, name)')
-    conf_data.set('HAVE_PTHREAD_SETNAME_NP_WITH_TID', 1)
+    conf_data.set('HAVE_PTHREAD_SETNAME_NP_WITH_TID', '1')
 elif cc.compiles('''
     #define _GNU_SOURCE 1
     #include <pthread.h>
@@ -80,7 +74,7 @@ elif cc.compiles('''
 ''',
     args: '-Werror-implicit-function-declaration',
     name: 'pthread_setname_np(name)')
-    conf_data.set('HAVE_PTHREAD_SETNAME_NP_WITHOUT_TID', 1)
+    conf_data.set('HAVE_PTHREAD_SETNAME_NP_WITHOUT_TID', '1')
 endif
 
 conf_data.set('HAVE_LIBBSD', libbsd_dep.found() ? '1' : false)
@@ -90,14 +84,14 @@ conf_data.set('CONFIG_UDEV', build_udev ? '1' : false)
 conf_data.set('CONFIG_UDEV_KMS', build_udev_kms ? '1' : false)
 conf_data.set('HAVE_DBUS', build_dbus ? '1' : false)
 conf_data.set('CONFIG_HAL', build_hal ? '1' : false)
-conf_data.set('SEATD_LIBSEAT', build_seatd_libseat ? '1' : false)
 conf_data.set('SYSTEMD_LOGIND', build_systemd_logind ? '1' : false)
 conf_data.set('NEED_DBUS', build_systemd_logind or build_hal ? '1' : false)
-conf_data.set('CONFIG_WSCONS', host_machine.system() in ['openbsd', 'netbsd'] ? '1' : false)
 
 conf_data.set('HAVE_XSHMFENCE', xshmfence_dep.found() ? '1' : false)
 conf_data.set('WITH_LIBDRM', libdrm_required ? '1' : false)
 conf_data.set('LIBDRM_HAS_PLANE_SIZE_HINTS', libdrm_required ? libdrm_dep.version().version_compare('>= 2.4.122') : false)
+conf_data.set('LIBDRM_HAS_SYNCOBJ_EVENTFD',
+              libdrm_required and cc.has_function('drmSyncobjEventfd', dependencies: libdrm_dep) ? '1' : false)
 conf_data.set('GLAMOR_HAS_EGL', epoxy_dep.found() ? '1' : false)
 conf_data.set('GLXEXT', build_glx ? '1' : false)
 conf_data.set('GLAMOR', build_glamor ? '1' : false)
@@ -121,7 +115,9 @@ conf_data.set_quoted('SYSCONFDIR', join_paths(get_option('prefix'), get_option('
 conf_data.set_quoted('SUID_WRAPPER_DIR', join_paths(get_option('prefix'), get_option('libexecdir')))
 conf_data.set_quoted('COMPILEDDEFAULTFONTPATH', default_font_path)
 
-conf_data.set('XORG_VERSION_CURRENT', release)
+conf_data.set('XORG_VERSION_CURRENT', xorg_version_current)
+conf_data.set_quoted('XLIBRE_VERSION_STRING', meson.project_version())
+conf_data.set_quoted('PACKAGE_VERSION_SUFFIX', version_suffix)
 
 conf_data.set('HASXDMAUTH', has_xdm_auth ? '1' : false)
 
@@ -144,7 +140,6 @@ conf_data.set('HAVE_ARC4RANDOM_BUF', cc.has_function('arc4random_buf', dependenc
 conf_data.set('HAVE_GETRANDOM', cc.has_function('getrandom', prefix: '#include <sys/random.h>') ? '1' : false)
 conf_data.set('HAVE_BACKTRACE', cc.has_function('backtrace') ? '1' : false)
 conf_data.set('HAVE_CBRT', cc.has_function('cbrt') ? '1' : false)
-conf_data.set('HAVE_EPOLL_CREATE1', cc.has_function('epoll_create1',dependencies:epoll_dep, prefix:'#include<sys/epoll.h>') ? '1' : false)
 conf_data.set('HAVE_GETUID', cc.has_function('getuid') ? '1' : false)
 conf_data.set('HAVE_GETEUID', cc.has_function('geteuid') ? '1' : false)
 conf_data.set('HAVE_ISASTREAM', cc.has_function('isastream') ? '1' : false)
@@ -180,7 +175,6 @@ conf_data.set('HAVE_VASPRINTF', cc.has_function('vasprintf') ? '1' : false)
 conf_data.set('HAVE_VSNPRINTF', cc.has_function('vsnprintf') ? '1' : false)
 conf_data.set('HAVE_WALKCONTEXT', cc.has_function('walkcontext') ? '1' : false)
 conf_data.set('HAVE_XUCRED_CR_PID', cc.has_member('struct xucred', 'cr_pid', prefix : '#include <sys/ucred.h>') ? '1' : false)
-conf_data.set('LOCK_SERVER', host_machine.system() != 'windows' ? '1' : false)
 
 # Don't let X dependencies typedef 'pointer'
 conf_data.set('_XTYPEDEF_POINTER', '1')
@@ -241,10 +235,6 @@ endif
 conf_data.set('MITSHM', build_mitshm ? '1' : false)
 conf_data.set('CONFIG_MITSHM', build_mitshm ? '1' : false)
 
-# for backwards compat with drivers, still setting the old PANORAMIX symbol
-conf_data.set('PANORAMIX', build_xinerama ? '1' : false)
-conf_data.set('XINERAMA', build_xinerama ? '1' : false)
-
 conf_data.set('PRESENT', '1')
 conf_data.set('RANDR', '1')
 conf_data.set('RES', build_res ? '1' : false)
@@ -263,7 +253,6 @@ conf_data.set('XFreeXDGA', build_dga ? '1' : false)
 conf_data.set('XINERAMA', build_xinerama ? '1' : false)
 conf_data.set('XINPUT', '1')
 conf_data.set('XRECORD', '1')
-conf_data.set('XSELINUX', build_xselinux ? '1' : false)
 conf_data.set('XSYNC', '1')
 conf_data.set('XTEST', '1')
 conf_data.set('XV', build_xv ? '1' : false)
@@ -271,9 +260,9 @@ conf_data.set('XvExtension', build_xv ? '1' : false)
 conf_data.set('XvMCExtension', build_xvmc ? '1' : false)
 
 # needed by several extensions
-build_registry_resource = (build_xselinux or build_res or build_namespace)
+build_registry_resource = (build_res or build_namespace)
 conf_data.set('X_REGISTRY_RESOURCE', build_registry_resource ? '1' : false)
-build_registry_request = (build_xselinux or build_xsecurity or with_dtrace or build_namespace)
+build_registry_request = (with_dtrace or build_namespace)
 conf_data.set('X_REGISTRY_REQUEST', build_registry_request ? '1' : false)
 
 conf_data.set('HAVE_SHA1_IN_' + sha1.to_upper(), '1', description: 'Use @0@ SHA1 functions'.format(sha1))
@@ -304,52 +293,12 @@ defines_svr4 = '''#if !defined(SVR4) && !defined(__svr4__) && !defined(__SVR4)
 #endif
 '''
 
-# BSD specifics
-supports_pcvt = false
-supports_syscons = false
-supports_wscons = false
-csrg_based = false
-
-if host_machine.system() in ['freebsd', 'dragonfly']
-  supports_pcvt = true
-  supports_syscons = true
-  csrg_based = true
-endif
-
-if host_machine.system() == 'kfreebsd'
-  supports_pcvt = true
-  supports_syscons = true
-endif
-
-if host_machine.system() == 'netbsd'
-  supports_pcvt = true
-  supports_wscons = true
-  csrg_based = true
-endif
-
-if host_machine.system() == 'openbsd'
-  supports_pcvt = true
-  supports_wscons = true
-  csrg_based = true
-endif
-
-if host_machine.system() == 'darwin'
-  csrg_based = true
-endif
-
 conf_data.set('SVR4', cc.compiles(defines_svr4) ? '1' : false)
 conf_data.set_quoted('XKB_DFLT_RULES', get_option('xkb_default_rules'))
 conf_data.set('XORGSERVER', build_xorg ? '1' : false)
 conf_data.set_quoted('XCONFIGFILE', 'xorg.conf')
 conf_data.set_quoted('__XSERVERNAME__', 'Xorg')
 conf_data.set('WITH_VGAHW', build_vgahw ? '1' : false)
-
-conf_data.set('CSRG_BASED', csrg_based ? '1' : false)
-conf_data.set('CONFIG_BSD_CONSOLE',
-                  (csrg_based or host_machine.system() == 'kfreebsd') ? '1' : false)
-conf_data.set('PCVT_SUPPORT', supports_pcvt ? '1' : false)
-conf_data.set('SYSCONS_SUPPORT', supports_syscons ? '1' : false)
-conf_data.set('WSCONS_SUPPORT', supports_wscons ? '1' : false)
 
 conf_data.set('XSERVER_LIBPCIACCESS', get_option('pciaccess') ? '1' : false)
 if get_option('pciaccess')
@@ -363,8 +312,8 @@ conf_data.set('XSERVER_SCREEN_VRR', '1')
 conf_data.set_quoted('DEFAULT_LOGDIR', log_dir)
 
 version_data = configuration_data()
-version_data.set('VENDOR_RELEASE', '@0@'.format(release))
-version_data.set_quoted('VENDOR_MAN_VERSION', 'Version @0@.@1@.@2@'.format(major, minor, patch))
+version_data.set('VENDOR_RELEASE', '@0@'.format(release_date))
+version_data.set_quoted('VENDOR_MAN_VERSION', 'Version @0@'.format(meson.project_version()))
 configure_file(output : 'version-config.h',
                configuration : version_data)
 
@@ -385,7 +334,7 @@ configure_file(output : 'xkb-config.h',
 xorg_data = configuration_data()
 
 xorg_data.set_quoted('XORG_BIN_DIRECTORY', get_option('bindir'))
-xorg_data.set('XORG_VERSION_CURRENT', release)
+xorg_data.set('XORG_VERSION_CURRENT', xorg_version_current)
 xorg_data.set_quoted('XF86CONFIGFILE', 'xorg.conf')
 xorg_data.set_quoted('XCONFIGFILE', 'xorg.conf')
 xorg_data.set_quoted('XCONFIGDIR', 'xorg.conf.d')
@@ -399,45 +348,12 @@ xorg_data.set_quoted('__XSERVERNAME__', 'Xorg')
 xorg_data.set('XSERVER_LIBPCIACCESS', get_option('pciaccess') ? '1' : false)
 xorg_data.set_quoted('PCI_TXT_IDS_PATH', '')
 xorg_data.set('XSERVER_PLATFORM_BUS', build_udev_kms ? '1' : false)
-xorg_data.set('WSCONS_SUPPORT',
-              host_machine.system() in ['netbsd', 'openbsd'] ? '1' : false)
 
 # those still are used somewhere in the SDK headers - FIXME
-xorg_data.set('CSRG_BASED', csrg_based ? '1' : false)
-xorg_data.set('CONFIG_BSD_CONSOLE',
-                  (csrg_based or host_machine.system() == 'kfreebsd') ? '1' : false)
-xorg_data.set('PCVT_SUPPORT', supports_pcvt ? '1' : false)
-xorg_data.set('SYSCONS_SUPPORT', supports_syscons ? '1' : false)
-xorg_data.set('WSCONS_SUPPORT', supports_wscons ? '1' : false)
-
 xorg_data.set('HAVE_STROPTS_H', cc.has_header('stropts.h') ? '1' : false)
 xorg_data.set('HAVE_SYS_KD_H', cc.has_header('sys/kd.h') ? '1' : false)
 xorg_data.set('HAVE_SYS_VT_H', cc.has_header('sys/vt.h') ? '1' : false)
 xorg_data.set('HAVE_MODESETTING_DRIVER', build_modesetting ? '1' : false)
-
-if host_machine.system() in ['freebsd', 'dragonfly']
-    if host_machine.cpu_family() in ['x86', 'x86_64', 'aarch64']
-        xorg_data.set('USE_DEV_IO', '1')
-    endif
-elif host_machine.system() in ['netbsd', 'openbsd']
-    if host_machine.cpu_family() == 'x86'
-        xorg_data.set('USE_I386_IOPL', '1')
-    endif
-    if host_machine.cpu_family() == 'x86_64'
-        xorg_data.set('USE_AMD64_IOPL', '1')
-    endif
-endif
-
-xwin_data = configuration_data()
-xwin_data.set('HAS_DEVWINDOWS', host_machine.system() == 'cygwin' ? '1' : false,
-              description: 'Has /dev/windows for signaling new win32 messages')
-xwin_data.set('RELOCATE_PROJECTROOT', host_machine.system() == 'windows' ? '1' : false,
-              description: 'Make paths relative to the xserver installation location')
-xwin_data.set10('ENABLE_DEBUG', enable_debugging)
-
-configure_file(output : 'xwin-config.h',
-               input : 'xwin-config.h.meson.in',
-               configuration : xwin_data)
 
 dtrace_hdr = []
 dtrace_tmpl = files('Xserver.d')

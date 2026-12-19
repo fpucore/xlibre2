@@ -93,6 +93,7 @@ SOFTWARE.
 #include "os/ossock.h"
 
 #include "os.h"
+#include "os/xrealloc_priv.h"
 #include "opaque.h"
 #include "dixstruct.h"
 
@@ -120,7 +121,6 @@ static ConnectionInputPtr AllocateInputBuffer(void);
 static ConnectionOutputPtr AllocateOutputBuffer(void);
 
 static Bool CriticalOutputPending;
-static int timesThisConnection = 0;
 static ConnectionInputPtr FreeInputs = (ConnectionInputPtr) NULL;
 static ConnectionOutputPtr FreeOutputs = (ConnectionOutputPtr) NULL;
 static OsCommPtr AvailableInput = (OsCommPtr) NULL;
@@ -197,7 +197,6 @@ static void
 YieldControl(void)
 {
     isItTimeToYield = TRUE;
-    timesThisConnection = 0;
 }
 
 static void
@@ -207,12 +206,6 @@ YieldControlNoInput(ClientPtr client)
     YieldControl();
     if (oc->trans_conn)
         ospoll_reset_events(server_poll, oc->fd);
-}
-
-static void
-YieldControlDeath(void)
-{
-    timesThisConnection = 0;
 }
 
 /* If an input buffer was empty, either free it if it is too big or link it
@@ -259,7 +252,6 @@ ReadRequestFromClient(ClientPtr client)
             FreeInputs = oci->next;
         }
         else if (!(oci = AllocateInputBuffer())) {
-            YieldControlDeath();
             return -1;
         }
         oc->input = oci;
@@ -344,15 +336,13 @@ ReadRequestFromClient(ClientPtr client)
                 memmove(oci->buffer, oci->bufptr, gotnow);
             if (needed > oci->size) {
                 /* make buffer bigger to accommodate request */
-                char *ibuf;
+                xrealloc_result resize =
+                    xrealloczero(oci->buffer, oci->size, needed);
 
-                ibuf = (char *) realloc(oci->buffer, needed);
-                if (!ibuf) {
-                    YieldControlDeath();
+                if (!resize.success)
                     return -1;
-                }
                 oci->size = needed;
-                oci->buffer = ibuf;
+                oci->buffer = resize.ptr;
             }
             oci->bufptr = oci->buffer;
             oci->bufcnt = gotnow;
@@ -366,7 +356,6 @@ ReadRequestFromClient(ClientPtr client)
             /*  treat as if an error occurred on the read, which is what
              *  used to happen
              */
-            YieldControlDeath();
             return -1;
         }
         result = _XSERVTransRead(oc->trans_conn, oci->buffer + oci->bufcnt,
@@ -377,7 +366,6 @@ ReadRequestFromClient(ClientPtr client)
                 YieldControlNoInput(client);
                 return 0;
             }
-            YieldControlDeath();
             return -1;
         }
         oci->bufcnt += result;
@@ -385,13 +373,13 @@ ReadRequestFromClient(ClientPtr client)
         /* free up some space after huge requests */
         if ((oci->size > BUFWATERMARK) &&
             (oci->bufcnt < BUFSIZE) && (needed < BUFSIZE)) {
-            char *ibuf;
+            xrealloc_result resize =
+                xrealloczero(oci->buffer, oci->size, BUFSIZE);
 
-            ibuf = (char *) realloc(oci->buffer, BUFSIZE);
-            if (ibuf) {
+            if (resize.success) {
                 oci->size = BUFSIZE;
-                oci->buffer = ibuf;
-                oci->bufptr = ibuf + oci->bufcnt - gotnow;
+                oci->buffer = resize.ptr;
+                oci->bufptr = (char *) resize.ptr + oci->bufcnt - gotnow;
             }
         }
         if (need_header && gotnow >= needed) {
@@ -459,7 +447,6 @@ ReadRequestFromClient(ClientPtr client)
         AvailableInput = oc;
     if (move_header) {
         if (client->req_len < bytes_to_int32(sizeof(xBigReq) - sizeof(xReq))) {
-            YieldControlDeath();
             return -1;
         }
 
@@ -504,8 +491,19 @@ WriteFdToClient(ClientPtr client, int fd, Bool do_close)
 {
 #if XTRANS_SEND_FDS
     OsCommPtr oc = (OsCommPtr) client->osPrivate;
+    int ret = _XSERVTransSendFd(oc->trans_conn, fd, do_close);
 
-    return _XSERVTransSendFd(oc->trans_conn, fd, do_close);
+    /*
+     * A failed queue append may have discarded descriptors belonging to
+     * earlier replies still buffered on this connection. Drop the client so
+     * those replies cannot be flushed without their descriptors. EINVAL is
+     * the explicit unsupported-transport result and has queued nothing.
+     */
+    if (ret < 0 && errno != EINVAL) {
+        dixMarkClientException(client);
+    }
+
+    return ret;
 #else
     return -1;
 #endif
@@ -537,14 +535,14 @@ InsertFakeRequest(ClientPtr client, char *data, int count)
     oci->lenLastReq = 0;
     gotnow = oci->bufcnt + oci->buffer - oci->bufptr;
     if ((gotnow + count) > oci->size) {
-        char *ibuf;
+        xrealloc_result resize =
+            xrealloczero(oci->buffer, oci->size, gotnow + count);
 
-        ibuf = (char *) realloc(oci->buffer, gotnow + count);
-        if (!ibuf)
+        if (!resize.success)
             return FALSE;
         oci->size = gotnow + count;
-        oci->buffer = ibuf;
-        oci->bufptr = ibuf + oci->bufcnt - gotnow;
+        oci->buffer = resize.ptr;
+        oci->bufptr = (char *) resize.ptr + oci->bufcnt - gotnow;
     }
     moveup = count - (oci->bufptr - oci->buffer);
     if (moveup > 0) {
@@ -755,15 +753,15 @@ OutputBufferMakeRoomAndFlush(ClientPtr who, OsCommPtr oc, const void* extra_buf,
     /* try to resize the buffer */
     const int newsize = oco->count + (((needed / BUFSIZE)+1)*BUFSIZE);
 
-    void *newbuf = realloc(oco->buf, newsize);
-    if (!newbuf) {
+    xrealloc_result resize = xrealloczero(oco->buf, oco->size, newsize);
+    if (!resize.success) {
         AbortClient(who);
         dixMarkClientException(who);
         oco->count = 0;
         return -1;
     }
 
-    oco->buf = newbuf;
+    oco->buf = resize.ptr;
     oco->size = newsize;
 
     return memcpy_and_flush(who, oc, extra_buf, extra_size, padsize);

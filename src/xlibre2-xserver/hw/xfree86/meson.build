@@ -110,7 +110,8 @@ xserver_exec = executable(
     c_args: xorg_c_args,
     install: true,
     install_dir: xorg_install_dir,
-    implib: true,
+    export_dynamic: true,
+    implib: 'Xorg',
 )
 
 # subdirs for modules loadable by Xorg

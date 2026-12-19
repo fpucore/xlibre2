@@ -34,14 +34,14 @@ set -e
 cls
 cat << "EOF"
 
- /$$   /$$ /$$       /$$ /$$                            /$$$$$$
-| $$  / $$| $$      |__/| $$                           /$$__  $$
-|  $$/ $$/| $$       /$$| $$$$$$$   /$$$$$$   /$$$$$$ |__/  \ $$
- \  $$$$/ | $$      | $$| $$__  $$ /$$__  $$ /$$__  $$  /$$$$$$/
-  >$$  $$ | $$      | $$| $$  \ $$| $$  \__/| $$$$$$$$ /$$____/
- /$$/\  $$| $$      | $$| $$  | $$| $$      | $$_____/| $$
-| $$  \ $$| $$$$$$$$| $$| $$$$$$$/| $$      |  $$$$$$$| $$$$$$$$
-|__/  |__/|________/|__/|_______/ |__/       \_______/|________/
+  /$$   /$$ /$$       /$$ /$$                            /$$$$$$
+ | $$  / $$| $$      |__/| $$                           /$$__  $$
+ |  $$/ $$/| $$       /$$| $$$$$$$   /$$$$$$   /$$$$$$ |__/  \ $$
+  \  $$$$/ | $$      | $$| $$__  $$ /$$__  $$ /$$__  $$  /$$$$$$/
+   >$$  $$ | $$      | $$| $$  \ $$| $$  \__/| $$$$$$$$ /$$____/
+  /$$/\  $$| $$      | $$| $$  | $$| $$      | $$_____/| $$
+ | $$  \ $$| $$$$$$$$| $$| $$$$$$$/| $$      |  $$$$$$$| $$$$$$$$
+ |__/  |__/|________/|__/|_______/ |__/       \_______/|________/
 
 EOF
 
@@ -53,7 +53,7 @@ say ">>> Setting up a clean build environment..."
 elevate deletedir-dev -f pkg/
 elevate deletedir-dev -f libinput/pkg
 
-deletedir-dev -f src/xlibre2-xserver/build
+deletedir-dev -f src/build
 deletedir-dev -f libinput/src/build
 
 say "Clean."; and sayln
@@ -61,6 +61,7 @@ say "Clean."; and sayln
 say ">>> Staging some updated files..."
 copy-dev -f overrides/xf86Init.c src/xlibre2-xserver/hw/xfree86/common/xf86Init.c
 copy-dev -f overrides/meson.build src/xlibre2-xserver/meson.build
+copy-dev -f overrides/meson.build.2 src/xlibre2-xserver/include/meson.build
 copy-dev -f libinput/overrides/meson.build libinput/src/xlibre-xf86-input-libinput-25.0.1/meson.build
 
 say "Updated files staging completed."; and sayln

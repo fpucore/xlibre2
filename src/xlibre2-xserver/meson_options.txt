@@ -1,7 +1,9 @@
 option('xorg', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable Xorg X Server')
+       description: 'Enable XLibre2 X Server')
 option('xorg-sdk', type: 'boolean', value: false,
-       description: 'Enable Xorg X Server SDK (enabled with xorg)')
+       description: 'Enable XLibre2 X Server SDK')
+option('xf86-proc-vector-debug', type: 'boolean', value: true,
+       description: 'Log xf86 driver modifications of the global ProcVector tables')
 option('xephyr', type: 'boolean', value: false,
        description: 'Enable Xephyr nested X server')
 option('xfake', type: 'boolean', value: false,
@@ -11,15 +13,11 @@ option('xfbdev', type: 'boolean', value: false,
 option('xmodesetting', type: 'boolean', value: false,
        description: 'Enable the kdrive KMS device X server')
 option('glamor', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable glamor (default yes for Xorg builds)')
+       description: 'Enable glamor')
 option('xnest', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable Xnest nested X server')
 option('xvfb', type: 'boolean', value: true,
        description: 'Enable Xvfb X server')
-option('xwin', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable XWin X server')
-option('xquartz', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable Xquartz X server')
 
 option('kdrive_kbd', type: 'boolean', value: true,
        description: 'Build kbd driver for kdrive')
@@ -32,7 +30,7 @@ option('kdrive_tslib', type: 'boolean', value: false,
 
 option('log_dir', type: 'string')
 option('module_dir', type: 'string', value: 'xorg/modules',
-       description: 'X.Org modules directory (absolute or relative to the directory specified by the libdir option)')
+       description: 'XLibre2 modules directory (absolute or relative to the directory specified by the libdir option)')
 option('default_font_path', type: 'string')
 option('fontrootdir', type: 'string',
         description: 'Root directory for legacy fonts. Default: from font-utils.pc or $datadir/fonts/X11')
@@ -74,35 +72,31 @@ option('listen_local', type: 'boolean', value: true,
 
 option('int10', type: 'combo', choices: ['stub', 'x86emu', 'auto', 'false'],
        value: 'auto',
-       description: 'Xorg int10 backend (default: usually x86emu)')
+       description: 'int10 backend')
 option('suid_wrapper', type: 'boolean', value: false,
        description: 'SUID wrapper for legacy driver support')
 option('pciaccess', type: 'boolean', value: true,
-       description: 'Xorg pciaccess support')
+       description: 'pciaccess support')
 option('udev', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable udev hotplugging support')
 option('udev_kms', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable udev kms support')
 option('hal', type: 'combo', choices: ['true', 'false', 'auto'], value: 'false',
-       description: 'Enable HAL integration')
+       description: '[DEPRECATED] Enable HAL integration')
+
 option('systemd_notify', type: 'combo', choices: ['true', 'false', 'auto'], value: 'false',
        description: 'Enable systemd-notify support')
 option('systemd_logind', type: 'combo', choices: ['true', 'false', 'auto'], value: 'false',
        description: 'Enable systemd-logind integration')
 
-option('seatd_libseat', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable seatd-libseat integration')
-
 option('vgahw', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Xorg VGA access module')
+       description: 'VGA access module')
 option('dpms', type: 'boolean', value: true,
-       description: 'Xorg DPMS extension')
+       description: 'DPMS extension')
 option('screensaver', type: 'boolean', value: true,
        description: 'ScreenSaver extension')
 option('xres', type: 'boolean', value: true,
        description: 'XRes extension')
-option('xselinux', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'XSELINUX extension')
 option('namespace', type: 'boolean', value: true,
        description: 'Container/namespace extension')
 option('xinerama', type: 'boolean', value: true,
@@ -123,34 +117,16 @@ option('mitshm', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto
        description: 'SHM extension')
 option('agp', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'AGP support')
-option('sha1', type: 'combo', choices: ['libc', 'CommonCrypto', 'CryptoAPI', 'libmd', 'libsha1', 'libnettle', 'libgcrypt', 'libcrypto', 'auto'], value: 'auto',
+option('sha1', type: 'combo', choices: ['libnettle', 'libgcrypt', 'libcrypto', 'auto'], value: 'auto',
        description: 'SHA1 implementation')
-option('tests', type: 'boolean', value: true,
-       description: 'Build tests for the X server on platforms that support it')
+option('tests', type: 'boolean', value: false,
+       description: 'Optional (disabled by default): Build tests for the X server on platforms that support it')
 
 option('dri1', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto', description: 'Build DRI1 extension (default: auto)')
 option('dri2', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto', description: 'Build DRI2 extension (default: auto)')
 option('dri3', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto', description: 'Build DRI3 extension (default: auto)')
 option('drm', type: 'boolean', value: true,
-        description: 'Build Xorg with libdrm support')
-
-# Xquartz (MacOS) specific options
-option('apple-applications-dir', type: 'string', value: '/Applications/Utilities',
-        description: 'Applications directory')
-option('apple-application-name', type: 'string', value: 'X11',
-        description: 'Application name')
-option('bundle-id-prefix', type: 'string', value: 'net.xlibre',
-        description: 'RDNS prefix for bundle identifier')
-option('bundle-version', type: 'string', value: 'auto',
-        description: 'The CFBundleVersion for the application bundle')
-option('bundle-version-string', type: 'string', value: 'auto',
-        description: 'The CFBundleShortVersionString for the application bundle')
-option('sparkle-feed-url', type: 'string',
-        description: 'Feed URL for autoupdating with the Sparkle Framework (default: disabled)')
-option('sparkle-public-edkey', type: 'string',
-        description: 'Public EdDSA key for verifying updates from the Sparkle feed (default: disabled)')
-option('xpbproxy', type: 'boolean', value: false,
-        description: 'Build a standalone X pasteboard proxy')
+        description: 'Build with libdrm support')
 
 option('libunwind', type: 'boolean', value: false,
         description: 'Use libunwind for backtrace reporting')

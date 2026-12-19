@@ -13,12 +13,14 @@ main(int argc, char **argv)
     run_test(string_test);
 
 #ifdef XORG_TESTS
+    run_test(dri3_test);
     run_test(fixes_test);
     run_test(input_test);
     run_test(misc_test);
     run_test(signal_logging_test);
     run_test(touch_test);
     run_test(xfree86_test);
+    run_test(xtrans_fd_test);
     run_test(xkb_test);
     run_test(xtest_test);
     run_test(ddc_tests);
@@ -27,6 +29,7 @@ main(int argc, char **argv)
 #endif
 
 #ifdef LDWRAP_TESTS
+    run_test(writefd_error_test);
     run_test(protocol_xchangedevicecontrol_test);
 
     run_test(protocol_xiqueryversion_test);

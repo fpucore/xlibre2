@@ -4,7 +4,7 @@
 pkgbase=xlibre2-xserver
 _pkgbase="${pkgbase%-*}"
 pkgname=(xlibre2-xserver xlibre2-xephyr xlibre2-xvfb xlibre2-xnest xlibre2-common xlibre2-devel)
-pkgver=26.9.0
+pkgver=27.1.0
 pkgrel=1
 arch=('x86_64')
 license=('LicenseRef-Adobe-Display-PostScript'
@@ -23,8 +23,8 @@ license=('LicenseRef-Adobe-Display-PostScript'
          'X11'
          'X11-distribute-modifications-variant')
 groups=('xlibre')
-url="https://www.freedompublishersunion.net"
-makedepends=('xorgproto' 'pixman' 'libx11'
+url="https://www.freedompublishersunion.net/h-linux.html"
+makedepends=('x86_64-vendor' 'xorgproto' 'pixman' 'libx11'
              'libxkbfile' 'libxfont2' 'libpciaccess' 'libxv' 'libxcvt'
              'libxmu' 'libxrender' 'libxi' 'libxaw' 'libxtst' 'libxres'
              'xorg-xkbcomp' 'xorg-util-macros' 'xorg-font-util' 'libepoxy'
@@ -58,13 +58,15 @@ build() {
     -D udev=true \
     -D udev_kms=true \
     -D dtrace=false \
-    -D seatd_libseat=false \
     -D systemd_logind=true \
     -D suid_wrapper=true \
     -D linux_acpi=false \
     -D xkb_dir=/usr/share/X11/xkb \
     -D xkb_output_dir=/var/lib/xkb \
-    -D libunwind=true
+    -D libunwind=true \
+    -D docs=false \
+    -D devel-docs=false \
+    -D docs-pdf=false
 
   # Print config
   meson configure build
